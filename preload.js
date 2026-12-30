@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld('client', {
   importPreview: (password) => ipcRenderer.invoke('backup:import-preview', password),
   importApply: () => ipcRenderer.invoke('backup:import-apply'),
   checkUpdate: (url) => ipcRenderer.invoke('update:check', url),
-  downloadUpdate: (manifest) => ipcRenderer.invoke('update:download', manifest),
+  downloadUpdate: (manifest, customDir) => ipcRenderer.invoke('update:download', manifest, customDir),
+  updateDirInfo: (customDir) => ipcRenderer.invoke('update:dir-info', customDir),
+  chooseUpdateDir: () => ipcRenderer.invoke('update:choose-dir'),
+  activateUpdate: (file, sha256) => ipcRenderer.invoke('update:activate', file, sha256),
   openInstaller: (file) => ipcRenderer.invoke('update:open-installer', file),
 });
