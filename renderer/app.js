@@ -112,7 +112,7 @@ async function load() {
   else {
     try { state = JSON.parse(localStorage.getItem('multi-ai-client-state')); } catch { state = null; }
     if (!state) state = { members: [], groups: [{ id: 'group-work', name: '工作群', memberIds: [] }],
-      messages: [], tasks: [], unread: {}, settings: { updateUrl: 'https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json', updateUrlUserSet: false, updateCheckOnStart: true, themeMode: 'light', themeColor: 'violet' } };
+      messages: [], tasks: [], unread: {}, settings: { updateUrl: 'https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json', updateUrlUserSet: false, updateCheckOnStart: true, updateDir: '', pendingUpdate: null, themeMode: 'light', themeColor: 'violet' } };
   }
   if (!activeConv && state.groups.length) activeConv = { kind: 'group', id: state.groups[0].id };
   if (!state.settings) state.settings = {};
@@ -1299,7 +1299,14 @@ function renderSettings() {
       <div class="row mt"><label class="switch"><input type="checkbox" id="update-auto" ${s.updateCheckOnStart ? 'checked' : ''}><span></span></label>
       <span class="sub">启动时检查</span><span class="grow"></span>
       <button class="btn ghost" id="btn-check-update">立即检查</button></div>
+      <label class="f">更新下载路径（默认：软件原路径下的 updates 文件夹）</label>
+      <div class="sub" id="update-dir" style="word-break:break-all">读取中…</div>
+      <div class="row mt"><button class="btn ghost" id="btn-choose-update-dir">选择路径</button>
+      <button class="btn ghost" id="btn-reset-update-dir">恢复默认</button></div>
       <div class="sub mt" id="update-result"></div>
+      <div class="row mt" id="update-activate-row" style="display:none">
+      <button class="btn" id="btn-activate-update">立即激活更新</button>
+      <span class="sub" id="update-activate-note"></span></div>
     </div>
     <div class="card mt"><h3>安全说明</h3>
       <div class="sub" style="line-height:1.8">
@@ -1307,7 +1314,7 @@ function renderSettings() {
       · Muse 账号每人独立登录分区，登录态只存本机，不导出、不上传。<br>
       · 不存账号密码；成员内嵌对话页只允许打开 muse.ai 与登录域名，外链跳系统浏览器。<br>
       · 群聊服务器 owner key 同样加密存储、不进备份；邀请链接只显示复制、不写日志。<br>
-      · 更新下载后先校验 SHA256，校验通过才由你手动打开安装，不静默安装。</div>
+      · 更新下载到软件原路径 updates 文件夹（或你选的路径），校验 SHA256 通过后点「立即激活更新」才会覆盖重启，不静默安装；覆盖保留 node_modules 与全部数据/登录态。</div>
     </div>
   </div>`;
 }
@@ -1340,8 +1347,49 @@ function bindSettings() {
   $('#update-url').onchange = (e) => { state.settings.updateUrl = e.target.value.trim(); state.settings.updateUrlUserSet = true; save(); };
   $('#update-auto').onchange = (e) => { state.settings.updateCheckOnStart = e.target.checked; save(); };
   $('#btn-check-update').onclick = () => checkUpdate(true);
+  refreshUpdateDir();
+  showPendingActivate();
+  $('#btn-choose-update-dir').onclick = async () => {
+    if (!bridge || !bridge.chooseUpdateDir) return toast('当前版本不支持选择路径');
+    try {
+      const r = await bridge.chooseUpdateDir();
+      if (r.canceled) return;
+      state.settings.updateDir = r.dir; save(); refreshUpdateDir(); toast('更新下载路径已保存');
+    } catch (e) { toast(cleanErrorMessage(e)); }
+  };
+  $('#btn-reset-update-dir').onclick = () => { state.settings.updateDir = ''; save(); refreshUpdateDir(); };
+  $('#btn-activate-update').onclick = () => activatePendingUpdate();
 }
 
+async function refreshUpdateDir() {
+  const el = $('#update-dir');
+  if (!el) return;
+  if (!bridge || !bridge.updateDirInfo) { el.textContent = state.settings.updateDir || '（默认）软件目录 updates 文件夹'; return; }
+  try {
+    const r = await bridge.updateDirInfo(state.settings.updateDir || '');
+    el.textContent = r.dir + (r.isDefault ? '（默认）' : '（自定义）') + (r.fallback ? '；' + r.reason : '');
+  } catch (e) { el.textContent = '读取路径失败：' + cleanErrorMessage(e); }
+}
+function showPendingActivate() {
+  const row = $('#update-activate-row');
+  if (!row) return;
+  const p = state.settings.pendingUpdate;
+  if (p && p.file) {
+    row.style.display = '';
+    const note = $('#update-activate-note');
+    if (note) note.textContent = `新版 ${p.version || ''} 已下载校验通过：${p.file}`;
+  } else row.style.display = 'none';
+}
+async function activatePendingUpdate() {
+  const p = state.settings.pendingUpdate;
+  if (!p || !p.file) return toast('没有已下载的更新包，先检查更新');
+  if (!bridge || !bridge.activateUpdate) return toast('当前版本不支持自动激活，请手动解压覆盖原文件夹');
+  if (!confirm(`立即激活更新到 ${p.version || '新版'}？\n\n将覆盖软件原路径的程序文件，保留 node_modules、全部数据与登录态；客户端会自动退出、覆盖并重启。激活失败会保留更新包并在 updates/update.log 留日志，可手动覆盖。`)) return;
+  try {
+    await bridge.activateUpdate(p.file, p.sha256 || '');
+    toast('正在激活更新，客户端即将重启…');
+  } catch (e) { toast(cleanErrorMessage(e)); }
+}
 async function checkUpdate(manual) {
   const url = state.settings.updateUrl;
   const box = $('#update-result');
@@ -1349,11 +1397,14 @@ async function checkUpdate(manual) {
   try {
     const r = await bridge.checkUpdate(url);
     if (!r.hasUpdate) { if (box) box.textContent = `已是最新版（${r.current}）`; return; }
-    if (!confirm(`发现新版 ${r.manifest.version}（当前 ${r.current}）。\n${r.manifest.notes || ''}\n下载并校验 SHA256？`)) return;
-    const d = await bridge.downloadUpdate(r.manifest);
-    if (confirm('下载完成且 SHA256 校验通过。现在打开安装包？')) {
-      await bridge.openInstaller(d.file);
-    } else if (box) box.textContent = '安装包已保存：' + d.file;
+    if (!confirm(`发现新版 ${r.manifest.version}（当前 ${r.current}）。\n${r.manifest.notes || ''}\n下载到软件原路径 updates 文件夹并校验 SHA256？`)) return;
+    const d = await bridge.downloadUpdate(r.manifest, state.settings.updateDir || '');
+    state.settings.pendingUpdate = { file: d.file, version: r.manifest.version, sha256: r.manifest.sha256 };
+    save(); showPendingActivate();
+    if (box) box.textContent = '新版已下载并校验通过：' + d.file + (d.fallback ? '；' + d.reason : '');
+    if (confirm('下载完成且 SHA256 校验通过。立即激活更新？\n将覆盖软件原路径程序文件（保留 node_modules、数据与登录态）并自动重启。')) {
+      await activatePendingUpdate();
+    }
   } catch (e) { if (box) box.textContent = '检查更新失败：' + cleanErrorMessage(e); else if (manual) toast(cleanErrorMessage(e)); }
 }
 function maybeCheckUpdate() {
