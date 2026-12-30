@@ -1,15 +1,20 @@
-# 多AI协作客户端（Windows 一期 v1.7.2）
+# 多AI协作客户端（Windows 一期 v1.7.4）
 
 一个窗口管多个 AI 成员：Muse 账号各自独立登录分区切换，多种 AI 的 API 成员在群里 @ 直接调用，任务卡与额度一并管理。初始数据为空，不含任何人的成员与业务数据，适合分享给别人自己添加成员使用。
 
-## Windows 运行方法
+## Windows 安装方法（安装器，推荐）
 
-1. 解压 `multi-ai-client-v2.4.2.zip` 到任意文件夹（路径尽量不要有中文和空格，例如 `D:\multi-ai-client`）。
-2. 先装好 Node.js LTS（https://nodejs.org ），这是首次启动装依赖需要的。
-3. 双击 `start-client.cmd`。首次运行会自动 `npm install` 下载 Electron（约 150MB，需要联网，等它装完）；以后双击直接启动。
-4. **SmartScreen 提示**：本客户端未做代码签名，Windows 可能弹出「Windows 已保护你的电脑」。确认安装包来源可信后，点「更多信息 → 仍要运行」即可。这是因为没有花钱买签名证书，不代表有病毒；介意的话不要运行来历不明的副本。
+1. 到仓库 Releases 下载 `multi-ai-client-setup-<版本>.exe`，双击打开**安装引导小窗**。
+2. 按小窗提示点「下一步」：可改安装路径（默认装到当前用户目录，不需要管理员）；桌面和开始菜单会自动建快捷方式。
+3. 装完小窗里勾选启动即打开新版。以后升级不用再手动下载：客户端启动自动检查更新，确认下载后点「立即激活更新」就会弹出同样的安装引导小窗，默认装回原路径（记住上次路径），装完自动启动新版。
+4. **SmartScreen 提示**：本客户端未做代码签名，Windows 可能弹出「Windows 已保护你的电脑」。确认安装包来自本仓库 Releases 后，点「更多信息 → 仍要运行」即可。这是因为没有花钱买签名证书，不代表有病毒；介意的话不要运行来历不明的副本。
+5. 数据与登录态在 `%APPDATA%\multi-ai-client\`，安装/升级/卸载都不动它（卸载默认保留数据）。
 
-zip 不含 `node_modules`（体积太大），所以首次启动必须联网装依赖，这是正常步骤。
+## 源码运行方法（开发者）
+
+1. 解压源码 zip（或克隆仓库）到任意文件夹。
+2. 先装好 Node.js LTS（https://nodejs.org ）。
+3. 双击 `start-client.cmd`，首次运行自动 `npm install` 下载 Electron（约 150MB，需要联网）；以后双击直接启动。源码运行与安装版共用同一份数据目录。
 
 ## 添加成员与登录
 
@@ -41,7 +46,7 @@ zip 不含 `node_modules`（体积太大），所以首次启动必须联网装�
 
 ## 检查更新
 
-默认已预置公开仓库的更新清单（`https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json`），启动时自动检查（可关）；有新版弹窗确认才下载 zip 到软件原路径的 `updates\` 文件夹（设置页可改下载路径，路径不可用会提示并回退默认），下载后校验 SHA256，通过后点「立即激活更新」：客户端退出后由激活脚本覆盖软件原路径（保留 `node_modules`，依赖变化才重跑 `start-client.cmd`）并自动重启；数据与登录态在 `%APPDATA%\multi-ai-client\`，不受影响。激活失败保留 zip 并在 `updates\update.log` 留日志，可手动覆盖。设置页可改清单 URL，清空 = 不检查，自己改过/清空的不会被默认覆盖。不会静默自动更新。最新版 zip 也可在仓库 Releases 下载。
+默认已预置公开仓库的更新清单（`https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json`），启动时自动检查（可关）；有新版弹窗确认才下载**安装器 exe** 到软件原路径的 `updates\` 文件夹（设置页可改下载路径，路径不可用会提示并回退），下载后校验 SHA256，通过后点「立即激活更新」直接弹出安装引导小窗，默认装回原路径，装完自动启动新版；不用自己找文件、不用解压。数据与登录态在 `%APPDATA%\multi-ai-client\`，不受影响。清单里同时保留源码 zip 的备用字段（`zipUrl`/`zipSha256`）。设置页可改清单 URL，清空 = 不检查，自己改过/清空的不会被默认覆盖。不会静默自动更新。最新版安装器也可在仓库 Releases 下载。旧版（zip 时代）客户端读新清单不会崩：它会把安装器下载下来，激活按钮会因文件名不合法报错——请直接双击下载到的安装器完成这一次升级，之后更新全走引导小窗。
 
 ## 安全边界（不做什么）
 
@@ -50,9 +55,10 @@ zip 不含 `node_modules`（体积太大），所以首次启动必须联网装�
 ## 开发
 
 ```bash
-npm install   # 安装 Electron
+npm install   # 安装 Electron 与 electron-builder
 npm start     # 启动
-npm test      # node --test 自动化测试（数据层/加密合并/API mock/额度逻辑）
+npm test      # node --test 自动化测试（数据层/加密合并/API mock/额度/更新逻辑）
+npm run dist  # 打 Windows NSIS 安装器到 dist/（Linux 可打，见 build/installer.nsi 说明）
 ```
 
 目录：`main.js` 主进程（内嵌分区页面、Key 加密、备份、更新），`preload.js` 白名单 IPC，`src/` 平台无关核心（`core.js` 数据与加密、`api.js` 服务商调用、`store.js` 本地存储），`renderer/` 微信式两栏界面（`shared.js` 为可与未来 Android/Capacitor 共用的逻辑）。
@@ -60,6 +66,6 @@ npm test      # node --test 自动化测试（数据层/加密合并/API mock/�
 ## 已知限制（一期）
 
 - Android 版未做（二期，Capacitor 壳 + 共用界面）。
-- Windows 未签名、未做安装包向导，靠解压 + 启动脚本。
+- Windows 未签名，安装器/更新时 SmartScreen 可能提示，点「更多信息 → 仍要运行」。
 - 任务状态手动更新；不读 muse.ai 页面内容。
 - 额度手动填写；API 用量只统计本客户端内调用。

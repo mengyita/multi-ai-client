@@ -1314,7 +1314,7 @@ function renderSettings() {
       · Muse 账号每人独立登录分区，登录态只存本机，不导出、不上传。<br>
       · 不存账号密码；成员内嵌对话页只允许打开 muse.ai 与登录域名，外链跳系统浏览器。<br>
       · 群聊服务器 owner key 同样加密存储、不进备份；邀请链接只显示复制、不写日志。<br>
-      · 更新下载到软件原路径 updates 文件夹（或你选的路径），校验 SHA256 通过后点「立即激活更新」才会覆盖重启，不静默安装；覆盖保留 node_modules 与全部数据/登录态。</div>
+      · 更新下载安装器到软件原路径 updates 文件夹（或你选的路径），校验 SHA256 通过后点「立即激活更新」弹出安装引导小窗，按提示下一步即可装回原路径并自动启动新版，不静默安装；全部数据与登录态保留。</div>
     </div>
   </div>`;
 }
@@ -1377,17 +1377,20 @@ function showPendingActivate() {
   if (p && p.file) {
     row.style.display = '';
     const note = $('#update-activate-note');
-    if (note) note.textContent = `新版 ${p.version || ''} 已下载校验通过：${p.file}`;
+    if (note) note.textContent = `新版 ${p.version || ''} 安装器已下载校验通过，点按钮弹出安装引导小窗`;
   } else row.style.display = 'none';
 }
 async function activatePendingUpdate() {
   const p = state.settings.pendingUpdate;
   if (!p || !p.file) return toast('没有已下载的更新包，先检查更新');
-  if (!bridge || !bridge.activateUpdate) return toast('当前版本不支持自动激活，请手动解压覆盖原文件夹');
-  if (!confirm(`立即激活更新到 ${p.version || '新版'}？\n\n将覆盖软件原路径的程序文件，保留 node_modules、全部数据与登录态；客户端会自动退出、覆盖并重启。激活失败会保留更新包并在 updates/update.log 留日志，可手动覆盖。`)) return;
+  if (!bridge || !bridge.activateUpdate) return toast('当前版本不支持自动激活，请手动运行已下载的安装器');
+  const isInstaller = /\.exe$/i.test(p.file);
+  if (!confirm(isInstaller
+    ? `立即激活更新到 ${p.version || '新版'}？\n\n将弹出安装引导小窗，默认装回原路径（也可改路径），装完自动启动新版；全部数据与登录态保留。客户端会先退出，请在小窗里点「下一步/安装」。未签名安装器若被 SmartScreen 拦，点「更多信息 → 仍要运行」。`
+    : `立即激活更新到 ${p.version || '新版'}？\n\n将覆盖软件原路径的程序文件，保留全部数据与登录态；客户端会自动退出、覆盖并重启。`)) return;
   try {
     await bridge.activateUpdate(p.file, p.sha256 || '');
-    toast('正在激活更新，客户端即将重启…');
+    toast('正在打开安装引导小窗，客户端即将退出…');
   } catch (e) { toast(cleanErrorMessage(e)); }
 }
 async function checkUpdate(manual) {
@@ -1397,12 +1400,12 @@ async function checkUpdate(manual) {
   try {
     const r = await bridge.checkUpdate(url);
     if (!r.hasUpdate) { if (box) box.textContent = `已是最新版（${r.current}）`; return; }
-    if (!confirm(`发现新版 ${r.manifest.version}（当前 ${r.current}）。\n${r.manifest.notes || ''}\n下载到软件原路径 updates 文件夹并校验 SHA256？`)) return;
+    if (!confirm(`发现新版 ${r.manifest.version}（当前 ${r.current}）。\n${r.manifest.notes || ''}\n下载安装器并校验 SHA256？下载后弹出安装引导小窗，不用自己找文件解压。`)) return;
     const d = await bridge.downloadUpdate(r.manifest, state.settings.updateDir || '');
-    state.settings.pendingUpdate = { file: d.file, version: r.manifest.version, sha256: r.manifest.sha256 };
+    state.settings.pendingUpdate = { file: d.file, version: r.manifest.version, sha256: d.sha256 || r.manifest.sha256, kind: d.kind || '' };
     save(); showPendingActivate();
-    if (box) box.textContent = '新版已下载并校验通过：' + d.file + (d.fallback ? '；' + d.reason : '');
-    if (confirm('下载完成且 SHA256 校验通过。立即激活更新？\n将覆盖软件原路径程序文件（保留 node_modules、数据与登录态）并自动重启。')) {
+    if (box) box.textContent = '新版安装器已下载并校验通过，点「立即激活更新」弹出安装引导小窗。' + (d.fallback ? '（' + d.reason + '）' : '');
+    if (confirm('下载完成且 SHA256 校验通过。立即激活更新？\n将弹出安装引导小窗，默认装回原路径，装完自动启动新版，数据与登录态保留。')) {
       await activatePendingUpdate();
     }
   } catch (e) { if (box) box.textContent = '检查更新失败：' + cleanErrorMessage(e); else if (manual) toast(cleanErrorMessage(e)); }

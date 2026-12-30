@@ -1,14 +1,68 @@
 {
   "description": "Multi-AI collaboration client: partitioned Muse account logins + multi-provider API members + task board",
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
   },
   "license": "MIT",
   "main": "main.js",
   "name": "multi-ai-client",
   "scripts": {
     "start": "electron .",
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "dist": "electron-builder --win nsis"
   },
-  "version": "1.7.3"
+  "version": "1.7.4",
+  "productName": "多AI协作客户端",
+  "author": "multi-ai-client contributors",
+  "build": {
+    "appId": "app.multi-ai-client",
+    "productName": "多AI协作客户端",
+    "artifactName": "multi-ai-client-setup-${version}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "package.json",
+      "LICENSE",
+      "README.md",
+      "start-client.cmd"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "多AI协作客户端",
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "language": "2052",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "artifactName": "multi-ai-client-setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "script": "build/installer.nsi"
+    },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "afterPack": "build/afterPack.js"
+  }
 }

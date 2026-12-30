@@ -7,6 +7,40 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ZIP_NAME_RE = /^multi-ai-client-v[\d.]+\.zip$/i;
+const INSTALLER_NAME_RE = /^multi-ai-client-setup-[\d.]+\.exe$/i;
+const PACKAGE_NAME_RE = /^multi-ai-client-(?:v[\d.]+\.zip|setup-[\d.]+\.exe)$/i;
+
+/* 'installer' (NSIS setup exe, guided install window) | 'zip' (legacy
+   source package, PowerShell overwrite) | null (not our package). */
+function packageKind(file) {
+  const name = String(file || '').split(/[\\/]/).pop();
+  if (INSTALLER_NAME_RE.test(name)) return 'installer';
+  if (ZIP_NAME_RE.test(name)) return 'zip';
+  return null;
+}
+
+/* Manifest package selection, backward compatible both ways:
+   - new manifest: url/sha256 point at the installer exe, zipUrl/zipSha256
+     keep the legacy zip as backup; installerUrl/installerSha256 spell the
+     installer out explicitly.
+   - old manifest: url/sha256 point at the zip -> zip flow.
+   - old clients reading a new manifest only see url/sha256/notes and
+     ignore the extra fields (they download the exe; activation there
+     rejects the filename, so notes tell them to run the installer). */
+function pickManifestPackage(manifest) {
+  if (!manifest) return null;
+  if (manifest.installerUrl && manifest.installerSha256) {
+    return { kind: 'installer', url: manifest.installerUrl, sha256: manifest.installerSha256 };
+  }
+  if (manifest.url && manifest.sha256) {
+    const name = (() => { try { return path.basename(new URL(manifest.url).pathname); } catch { return ''; } })();
+    return { kind: packageKind(name) || 'zip', url: manifest.url, sha256: manifest.sha256 };
+  }
+  if (manifest.zipUrl && manifest.zipSha256) {
+    return { kind: 'zip', url: manifest.zipUrl, sha256: manifest.zipSha256 };
+  }
+  return null;
+}
 
 function defaultUpdateDir(appDir) {
   return path.join(appDir, 'updates');
@@ -39,15 +73,16 @@ function resolveUpdateDir(appDir, custom) {
   };
 }
 
-/* Delete only our own downloaded zips, keep the newest one (keepFile).
-   Never touches anything else in a user-chosen folder. */
+/* Delete only our own downloaded packages (installer exe / legacy zip),
+   keep the newest one (keepFile). Never touches anything else in a
+   user-chosen folder. */
 function cleanupOldZips(dir, keepFile) {
   const removed = [];
   let names = [];
   try { names = fs.readdirSync(dir); } catch { return removed; }
   const keep = keepFile ? path.resolve(keepFile) : '';
   const zips = names
-    .filter((n) => ZIP_NAME_RE.test(n))
+    .filter((n) => PACKAGE_NAME_RE.test(n))
     .map((n) => ({ name: n, full: path.join(dir, n), mtime: safeMtime(path.join(dir, n)) }))
     .sort((a, b) => b.mtime - a.mtime);
   for (const z of zips) {
@@ -133,7 +168,7 @@ function buildActivateScript({ zipFile, appDir, updateDir, pid }) {
     '  if (-not $copied) { throw "copy failed after 5 attempts; zip kept for manual overwrite: $Zip" }',
     '  Log "copy done (node_modules and updates preserved)"',
     '  Get-ChildItem $UpdateDir -File -ErrorAction SilentlyContinue |',
-    '    Where-Object { $_.Name -match "^multi-ai-client-v[\\d.]+\\.zip$" -and $_.FullName -ne $Zip } |',
+    '    Where-Object { $_.Name -match "^multi-ai-client-(v[\\d.]+\\.zip|setup-[\\d.]+\\.exe)$" -and $_.FullName -ne $Zip } |',
     '    ForEach-Object { try { Remove-Item $_.FullName -Force; Log ("removed old zip " + $_.Name) } catch {} }',
     '  try { Remove-Item $staging -Recurse -Force } catch {}',
     '  if ($depsChanged) { Relaunch "deps" } else { Relaunch "ok" }',
@@ -147,6 +182,7 @@ function buildActivateScript({ zipFile, appDir, updateDir, pid }) {
 }
 
 module.exports = {
-  ZIP_NAME_RE, defaultUpdateDir, isWritableDir, resolveUpdateDir,
+  ZIP_NAME_RE, INSTALLER_NAME_RE, PACKAGE_NAME_RE, packageKind,
+  pickManifestPackage, defaultUpdateDir, isWritableDir, resolveUpdateDir,
   cleanupOldZips, depsChanged, buildActivateScript,
 };
