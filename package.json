@@ -12,7 +12,7 @@
     "test": "node --test",
     "dist": "electron-builder --win nsis"
   },
-  "version": "1.7.4",
+  "version": "1.7.5",
   "productName": "多AI协作客户端",
   "author": "multi-ai-client contributors",
   "build": {
