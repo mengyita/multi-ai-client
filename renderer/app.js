@@ -1,7 +1,7 @@
 'use strict';
 const { PROVIDERS, TASK_STATUSES, quotaStatus, parseMentions, shouldAutoEnableApiMember,
   buildDiscussionMessages, runDiscussion, boundPrincipalId, matchAgentBindings,
-  apcMentionIds, apcThreadMemberIds, apcPendingMembers } = window.Shared;
+  apcMentionIds, apcThreadMemberIds, apcPendingMembers, groupDispatchRoute } = window.Shared;
 const bridge = window.client || null;
 
 let state = null;
@@ -301,14 +301,18 @@ async function sendChat() {
   }
   let needsRender = false;
   for (const m of targets) {
-    if (serverSynced && boundPrincipalId(m) && !apcIsActiveMember(m)) {
+    const route = groupDispatchRoute(m, serverSynced, apcActiveIds());
+    if (route === 'pending') {
+      /* Bound Muse member not activated on the server yet: nobody can
+         answer for her locally. (Pending API members route 'local'
+         and answer by direct API call below, no misleading hint.) */
       needsRender = true;
       pushMessage(activeConv, 'sys',
-        `「${m.name}」在群聊服务器上还没激活（待配对），这条 @他收不到。接入激活后先点群头同步，再 @他。`,
+        `「${m.name}」在群聊服务器上还没激活（待配对），这条 @她收不到。接入激活后先点群头同步，再 @她。`,
         'sys', null, 'apc-retry');
       continue;
     }
-    if (serverSynced && boundPrincipalId(m)) {
+    if (route === 'server') {
       /* Reached via the server thread mention; reply polls back in.
          No local API call / no open-page prompt, so no double reply. */
       if (!m.enabled) {
@@ -780,10 +784,6 @@ function apcPrincipal(id) {
    the whole call with 400 invalid_recipient/invalid_mentions. */
 function apcActiveIds() {
   return apc.principals.filter((p) => p.active === 1).map((p) => p.id);
-}
-function apcIsActiveMember(m) {
-  const pid = boundPrincipalId(m);
-  return !!pid && apcActiveIds().includes(pid);
 }
 function groupBoundMembers(g) {
   return (g ? g.memberIds : []).map(memberById).filter(Boolean)
