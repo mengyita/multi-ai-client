@@ -181,8 +181,25 @@ function buildActivateScript({ zipFile, appDir, updateDir, pid }) {
   ].join('\r\n');
 }
 
+/* Hard-exit for update activation. app.quit() alone left Electron child
+   processes (embedded member views / GPU / renderer) alive long enough
+   for the NSIS installer to pop "app cannot be closed, close it
+   manually" -- even after the window was gone. Destroy every view and
+   window first, then app.exit() so no process tree survives. Deps are
+   injected so this is unit-testable without Electron. */
+function exitForUpdate({ views = [], windows = [], exit }) {
+  for (const v of views) {
+    try { if (v && v.webContents && !v.webContents.isDestroyed()) v.webContents.close(); } catch {}
+    try { if (v && typeof v.destroy === 'function') v.destroy(); } catch {}
+  }
+  for (const w of windows) {
+    try { if (w && !w.isDestroyed()) w.destroy(); } catch {}
+  }
+  exit(0);
+}
+
 module.exports = {
   ZIP_NAME_RE, INSTALLER_NAME_RE, PACKAGE_NAME_RE, packageKind,
   pickManifestPackage, defaultUpdateDir, isWritableDir, resolveUpdateDir,
-  cleanupOldZips, depsChanged, buildActivateScript,
+  cleanupOldZips, depsChanged, buildActivateScript, exitForUpdate,
 };
