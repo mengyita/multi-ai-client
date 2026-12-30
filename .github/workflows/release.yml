@@ -44,7 +44,7 @@ jobs:
 
       - name: Build NSIS installer (guided install window)
         shell: pwsh
-        run: npx electron-builder --win nsis -c.win.signAndEditExecutable=true -c.win.signExecutable=false
+        run: npx electron-builder --win nsis --publish never
 
       - name: Package source zip and hashes
         id: pkg
