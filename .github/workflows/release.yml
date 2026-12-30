@@ -1,0 +1,100 @@
+name: Build Windows installer and release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag, e.g. v2.4.4"
+        required: true
+        default: "v2.4.4"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Resolve versions
+        id: ver
+        shell: pwsh
+        run: |
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $tag = "${{ inputs.release_tag }}"
+          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          "app_version=$($pkg.version)" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "installer=multi-ai-client-setup-$($pkg.version).exe" >> $env:GITHUB_OUTPUT
+          "zip=multi-ai-client-$tag.zip" >> $env:GITHUB_OUTPUT
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Build NSIS installer (guided install window)
+        shell: pwsh
+        run: npx electron-builder --win nsis -c.win.signAndEditExecutable=true -c.win.signExecutable=false
+
+      - name: Package source zip and hashes
+        id: pkg
+        shell: pwsh
+        run: |
+          git archive --format=zip -o "dist/${{ steps.ver.outputs.zip }}" HEAD
+          $exeHash = (Get-FileHash "dist/${{ steps.ver.outputs.installer }}" -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash "dist/${{ steps.ver.outputs.zip }}" -Algorithm SHA256).Hash.ToLower()
+          "exe_sha256=$exeHash" >> $env:GITHUB_OUTPUT
+          "zip_sha256=$zipHash" >> $env:GITHUB_OUTPUT
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Create GitHub Release with installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          多AI协作客户端 ${{ steps.ver.outputs.tag }}（app ${{ steps.ver.outputs.app_version }}）
+
+          下载 ``${{ steps.ver.outputs.installer }}`` 双击打开安装引导小窗，下一步即可（可改路径，桌面/开始菜单快捷方式自动建）。升级默认装回原路径，数据与登录态保留。
+          未签名，SmartScreen 提示时点「更多信息 → 仍要运行」。
+          客户端内更新：启动自动检查，确认下载后点「立即激活更新」弹出安装引导小窗，不用解压。
+          源码 zip 为备用。
+          "@
+          gh release create "${{ steps.ver.outputs.tag }}" `
+            "dist/${{ steps.ver.outputs.installer }}" `
+            "dist/${{ steps.ver.outputs.zip }}" `
+            --title "多AI协作客户端 ${{ steps.ver.outputs.tag }}" `
+            --notes $notes
+
+      - name: Point update.json at the installer
+        shell: pwsh
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          $base = "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}"
+          $manifest = [ordered]@{
+            version = "${{ steps.ver.outputs.app_version }}"
+            url = "$base/${{ steps.ver.outputs.installer }}"
+            sha256 = "${{ steps.pkg.outputs.exe_sha256 }}"
+            installerUrl = "$base/${{ steps.ver.outputs.installer }}"
+            installerSha256 = "${{ steps.pkg.outputs.exe_sha256 }}"
+            zipUrl = "$base/${{ steps.ver.outputs.zip }}"
+            zipSha256 = "${{ steps.pkg.outputs.zip_sha256 }}"
+            notes = "v${{ steps.ver.outputs.app_version }}：更新改走安装引导小窗。下载安装器校验后点「立即激活更新」弹出小窗，下一步装回原路径并自动启动，数据与登录态保留，不用解压。未签名，SmartScreen 拦时点「更多信息 → 仍要运行」。旧版客户端请双击下载到的安装器完成这一次升级。"
+          }
+          $manifest | ConvertTo-Json | Set-Content update.json -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          git commit -m "update.json -> ${{ steps.ver.outputs.tag }} installer"
+          git push origin main
