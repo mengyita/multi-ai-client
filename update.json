@@ -1,6 +1,6 @@
 {
-  "version": "1.7.2",
-  "url": "https://raw.githubusercontent.com/mengyita/multi-ai-client/main/releases/multi-ai-client-v2.4.2.zip",
-  "sha256": "93646c893f5536ee8dbdd960dcd3350234fed6b430b1a20ed476a0d112de3aca",
-  "notes": "v2.4.2：群聊服务器集成（拉群自动建群、@同步、回复进群）+ 预置公开更新清单。下载后覆盖解压到原文件夹，数据与登录态保留。"
+  "version": "1.7.3",
+  "url": "https://raw.githubusercontent.com/mengyita/multi-ai-client/main/releases/multi-ai-client-v2.4.3.zip",
+  "sha256": "acc5b6b191e19e9694fca527a39fcdf3566c606c060bd873cf3861cf76e71a0a",
+  "notes": "v2.4.3：更新下载到软件原路径 updates 文件夹（设置可改路径）；新增「立即激活更新」按钮，校验通过后自动覆盖原路径（保留 node_modules、数据与登录态）并重启，失败留日志可手动覆盖。这次请手动覆盖或用现有更新下载后手动覆盖，之后新版点激活自动完成。"
 }
