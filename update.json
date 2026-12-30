@@ -1,10 +1,10 @@
 {
-  "version": "1.7.5",
-  "url": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.5/multi-ai-client-setup-1.7.5.exe",
-  "sha256": "90b10dcf465618be0c247857adfed679a982d5a1a3a1d01c3ab93790a9bf30e2",
-  "installerUrl": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.5/multi-ai-client-setup-1.7.5.exe",
-  "installerSha256": "90b10dcf465618be0c247857adfed679a982d5a1a3a1d01c3ab93790a9bf30e2",
-  "zipUrl": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.5/multi-ai-client-v2.4.5.zip",
-  "zipSha256": "b272cfa72f19597e57d855c19b092a7530267db6b709cb3b99cf0a7d87c3ac77",
-  "notes": "v1.7.5：更新改走安装引导小窗。下载安装器校验后点「立即激活更新」弹出小窗，下一步装回原路径并自动启动，数据与登录态保留，不用解压。未签名，SmartScreen 拦时点「更多信息 → 仍要运行」。旧版客户端请双击下载到的安装器完成这一次升级。"
+  "version": "1.7.6",
+  "url": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.6/multi-ai-client-setup-1.7.6.exe",
+  "sha256": "ba3dea2c35c9bbef613bdadc92632fa4ba582a712683559bc2f75d2fb5217313",
+  "installerUrl": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.6/multi-ai-client-setup-1.7.6.exe",
+  "installerSha256": "ba3dea2c35c9bbef613bdadc92632fa4ba582a712683559bc2f75d2fb5217313",
+  "zipUrl": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.6/multi-ai-client-v2.4.6.zip",
+  "zipSha256": "03e41eba0f7183e91cacb1df42b3c9976efe25afd7109b480b84ffa8b99b762b",
+  "notes": "v1.7.6：更新改走安装引导小窗。下载安装器校验后点「立即激活更新」弹出小窗，下一步装回原路径并自动启动，数据与登录态保留，不用解压。未签名，SmartScreen 拦时点「更多信息 → 仍要运行」。旧版客户端请双击下载到的安装器完成这一次升级。"
 }
