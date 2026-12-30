@@ -221,3 +221,23 @@ test('core thread/mention ids filter pending members when active set given', () 
   assert.deepStrictEqual(
     core.apcPendingMembers(pool, active).map((m) => m.name), ['Gemini']);
 });
+
+test('groupDispatchRoute: pending API member replies locally, active goes server', () => {
+  const active = ['own_1', 'agt_fufu', 'agt_fish'];
+  const pendingApi = { id: 'm3', name: 'Gemini', type: 'api', enabled: true, apcPrincipalId: 'agt_gemini' };
+  const activeApi = { id: 'm2', name: '大鱼', type: 'api', enabled: true, apcPrincipalId: 'agt_fish' };
+  const activeMuse = { id: 'm1', name: '阿珍', type: 'muse', enabled: true, apcPrincipalId: 'agt_fufu' };
+  const pendingMuse = { id: 'm4', name: '伊莲', type: 'muse', enabled: true, apcPrincipalId: 'agt_yilian' };
+  const unboundApi = { id: 'm5', name: '本地', type: 'api', enabled: true };
+  /* Synced group: pending API falls back to local direct call (no bridge),
+     activated members go via server only (no local double reply),
+     pending Muse keeps the explain-and-wait route. */
+  assert.strictEqual(core.groupDispatchRoute(pendingApi, true, active), 'local');
+  assert.strictEqual(core.groupDispatchRoute(activeApi, true, active), 'server');
+  assert.strictEqual(core.groupDispatchRoute(activeMuse, true, active), 'server');
+  assert.strictEqual(core.groupDispatchRoute(pendingMuse, true, active), 'pending');
+  assert.strictEqual(core.groupDispatchRoute(unboundApi, true, active), 'local');
+  /* Unsynced group: everyone local, same as before. */
+  assert.strictEqual(core.groupDispatchRoute(activeMuse, false, active), 'local');
+  assert.strictEqual(core.groupDispatchRoute(pendingApi, false, active), 'local');
+});
