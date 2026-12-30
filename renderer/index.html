@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<title>多AI协作客户端</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div id="side-head">
+      <div id="app-title">多AI协作</div>
+      <input id="search" type="search" placeholder="搜索会话 / 成员">
+    </div>
+    <div id="conv-list"></div>
+    <nav id="tabs">
+      <button data-view="chat" class="active">会话</button>
+      <button data-view="members">成员</button>
+      <button data-view="tasks">任务</button>
+      <button data-view="settings">设置</button>
+    </nav>
+  </aside>
+  <div id="right">
+    <main id="main"></main>
+    <section id="embed-panel" hidden>
+      <div id="embed-toolbar">
+        <span id="embed-name"></span>
+        <button class="btn ghost embed-nav" id="embed-back" title="后退">后退</button>
+        <button class="btn ghost embed-nav" id="embed-forward" title="前进">前进</button>
+        <button class="btn ghost embed-nav" id="embed-reload" title="刷新">刷新</button>
+        <button class="btn ghost embed-nav" id="embed-home" title="回 Muse 首页">首页</button>
+        <input id="embed-url" type="text" readonly placeholder="muse.ai">
+        <button class="btn" id="embed-close" title="关闭内嵌页面">关闭</button>
+      </div>
+      <div id="embed-placeholder">
+        <div class="empty">正在打开账号页…<br>在上方区域登录该成员的 Muse 账号</div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="modal-root"></div>
+<div id="toast"></div>
+<script src="shared.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
