@@ -35,13 +35,13 @@ zip 不含 `node_modules`（体积太大），所以首次启动必须联网装�
 - `data.json`：成员、群聊、消息、任务、额度、设置。
 - `keys.json`：API Key 与群聊服务器 owner key 经 Windows DPAPI 加密后的密文，不回显、不进备份。
 - `Partitions\`：每个 Muse 成员的登录分区（等同账号登录凭证，不要分享、不要整包外发）。
-- `updates\`：更新下载的安装包（校验 SHA256 后由你手动打开）。
+- `updates\`：更新下载包与激活日志（`update.log`），在软件原路径下。
 
 换电脑/同步：设置页用口令加密导出备份，到另一台导入（只增不删合并）。备份不含 API Key 与登录态，新机器上要重新填 Key、重新登录各账号。
 
 ## 检查更新
 
-默认已预置公开仓库的更新清单（`https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json`），启动时自动检查（可关）；有新版弹窗确认才下载 zip，下载后校验 SHA256，通过后手动打开、覆盖解压到原文件夹即可（数据与登录态在 `%APPDATA%\multi-ai-client\`，不受影响）。设置页可改清单 URL，清空 = 不检查，自己改过/清空的不会被默认覆盖。不会静默自动更新。最新版 zip 也可在仓库 Releases 下载。
+默认已预置公开仓库的更新清单（`https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json`），启动时自动检查（可关）；有新版弹窗确认才下载 zip 到软件原路径的 `updates\` 文件夹（设置页可改下载路径，路径不可用会提示并回退默认），下载后校验 SHA256，通过后点「立即激活更新」：客户端退出后由激活脚本覆盖软件原路径（保留 `node_modules`，依赖变化才重跑 `start-client.cmd`）并自动重启；数据与登录态在 `%APPDATA%\multi-ai-client\`，不受影响。激活失败保留 zip 并在 `updates\update.log` 留日志，可手动覆盖。设置页可改清单 URL，清空 = 不检查，自己改过/清空的不会被默认覆盖。不会静默自动更新。最新版 zip 也可在仓库 Releases 下载。
 
 ## 安全边界（不做什么）
 
