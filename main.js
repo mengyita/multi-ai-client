@@ -398,6 +398,16 @@ function registerIpc() {
     updater.cleanupOldZips(r.dir, file);
     return { ok: true, file, dir: r.dir, kind: pkg.kind, sha256: pkg.sha256, fallback: r.fallback, reason: r.reason };
   });
+  /* Quit hard enough that no Electron child process survives into the
+     installer: destroy embedded views + windows, then app.exit().
+     350ms lets the IPC reply reach the renderer first. */
+  function quitForUpdate() {
+    setTimeout(() => updater.exitForUpdate({
+      views: [...memberViews.values()].map((e) => e.view),
+      windows: BrowserWindow.getAllWindows(),
+      exit: (code) => app.exit(code),
+    }), 350);
+  }
   /* Activate: re-verify SHA, then either launch the NSIS installer
      (guided install window; it remembers the previous install path and
      overwrites it, data/login partitions in %APPDATA% untouched) or, for
@@ -417,7 +427,7 @@ function registerIpc() {
     if (kind === 'installer') {
       const child = spawn(path.resolve(file), [], { detached: true, stdio: 'ignore' });
       child.unref();
-      setTimeout(() => app.quit(), 600);
+      quitForUpdate();
       return { ok: true, kind };
     }
     const updateDir = path.dirname(path.resolve(file));
@@ -431,7 +441,7 @@ function registerIpc() {
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptFile],
       { detached: true, stdio: 'ignore', windowsHide: true });
     child.unref();
-    setTimeout(() => app.quit(), 400);
+    quitForUpdate();
     return { ok: true, kind, scriptFile, logFile: path.join(scriptDir, 'update.log') };
   });
   ipcMain.handle('update:open-installer', async (_e, file) => {
