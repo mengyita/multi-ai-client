@@ -10,6 +10,8 @@ const { JsonStore } = require('./src/store');
 const core = require('./src/core');
 const api = require('./src/api');
 const apc = require('./src/apc');
+const updater = require('./src/updater');
+const { spawn } = require('node:child_process');
 
 /* All outbound HTTP goes through Electron's net.fetch (default session),
    which honors the OS system proxy (e.g. Clash). Node's global fetch does
@@ -341,7 +343,22 @@ function registerIpc() {
     const hasUpdate = core.compareVersions(manifest.version, app.getVersion()) > 0;
     return { hasUpdate, manifest, current: app.getVersion() };
   });
-  ipcMain.handle('update:download', async (_e, manifest) => {
+  /* Download dir defaults to <appDir>/updates (next to the running
+     software); a user-chosen folder is honored, with explicit fallback. */
+  ipcMain.handle('update:dir-info', (_e, customDir) => {
+    const r = updater.resolveUpdateDir(__dirname, customDir);
+    return { ...r, appDir: __dirname, defaultDir: updater.defaultUpdateDir(__dirname) };
+  });
+  ipcMain.handle('update:choose-dir', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWin, {
+      title: '选择更新下载路径', properties: ['openDirectory', 'createDirectory'],
+    });
+    if (canceled || !filePaths.length) return { canceled: true };
+    const dir = filePaths[0];
+    if (!updater.isWritableDir(dir)) throw new Error('所选路径无写入权限：' + dir);
+    return { ok: true, dir };
+  });
+  ipcMain.handle('update:download', async (_e, manifest, customDir) => {
     if (!manifest || !manifest.url || !manifest.sha256) throw new Error('更新清单缺少下载地址或 SHA256');
     const res = await proxyFetch(manifest.url);
     if (!res.ok) throw new Error('下载失败：HTTP ' + res.status);
@@ -350,16 +367,44 @@ function registerIpc() {
     if (hash.toLowerCase() !== String(manifest.sha256).toLowerCase()) {
       throw new Error('SHA256 校验失败，已丢弃下载文件');
     }
-    const dir = path.join(dataDir, 'updates');
-    fs.mkdirSync(dir, { recursive: true });
+    const r = updater.resolveUpdateDir(__dirname, customDir);
+    if (!r.writable) throw new Error('更新下载路径无写入权限：' + r.dir);
     const name = path.basename(new URL(manifest.url).pathname) || 'update.bin';
-    const file = path.join(dir, name);
+    const file = path.join(r.dir, name);
     fs.writeFileSync(file, buf);
-    return { ok: true, file }; /* verified only; user opens installer manually */
+    return { ok: true, file, dir: r.dir, fallback: r.fallback, reason: r.reason };
+  });
+  /* Activate: re-verify SHA, then hand over to a detached PowerShell
+     script that waits for this process to exit, overwrites the app dir
+     (preserving node_modules/ and updates/), cleans old zips and
+     relaunches. Failure leaves the zip + updates/update.log. */
+  ipcMain.handle('update:activate', async (_e, file, sha256) => {
+    if (process.platform !== 'win32') throw new Error('自动激活目前只支持 Windows，请手动解压覆盖：' + file);
+    if (!file || !fs.existsSync(file)) throw new Error('更新包不存在，请重新检查更新下载：' + file);
+    if (!updater.ZIP_NAME_RE.test(path.basename(file))) throw new Error('更新包文件名不合法：' + path.basename(file));
+    if (sha256) {
+      const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+      if (hash.toLowerCase() !== String(sha256).toLowerCase()) {
+        throw new Error('SHA256 校验失败，拒绝激活，请重新下载');
+      }
+    }
+    const updateDir = path.dirname(path.resolve(file));
+    const scriptDir = updater.defaultUpdateDir(__dirname);
+    fs.mkdirSync(scriptDir, { recursive: true });
+    const scriptFile = path.join(scriptDir, 'update-activate.ps1');
+    fs.writeFileSync(scriptFile, updater.buildActivateScript({
+      zipFile: path.resolve(file), appDir: __dirname, updateDir, pid: process.pid,
+    }), 'utf8');
+    const child = spawn('powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptFile],
+      { detached: true, stdio: 'ignore', windowsHide: true });
+    child.unref();
+    setTimeout(() => app.quit(), 400);
+    return { ok: true, scriptFile, logFile: path.join(scriptDir, 'update.log') };
   });
   ipcMain.handle('update:open-installer', async (_e, file) => {
-    const dir = path.join(dataDir, 'updates');
-    if (!path.resolve(file).startsWith(path.resolve(dir))) throw new Error('路径不合法');
+    const allowed = [updater.defaultUpdateDir(__dirname), path.join(dataDir, 'updates')];
+    if (!allowed.some((d) => path.resolve(file).startsWith(path.resolve(d)))) throw new Error('路径不合法');
     const err = await shell.openPath(file);
     if (err) throw new Error(err);
     return { ok: true };
