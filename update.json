@@ -1,6 +1,10 @@
 {
-  "version": "1.7.3",
-  "url": "https://raw.githubusercontent.com/mengyita/multi-ai-client/main/releases/multi-ai-client-v2.4.3.zip",
-  "sha256": "acc5b6b191e19e9694fca527a39fcdf3566c606c060bd873cf3861cf76e71a0a",
-  "notes": "v2.4.3：更新下载到软件原路径 updates 文件夹（设置可改路径）；新增「立即激活更新」按钮，校验通过后自动覆盖原路径（保留 node_modules、数据与登录态）并重启，失败留日志可手动覆盖。这次请手动覆盖或用现有更新下载后手动覆盖，之后新版点激活自动完成。"
+  "version": "1.7.4",
+  "url": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.4/multi-ai-client-setup-1.7.4.exe",
+  "sha256": "00856a8a308df4f27e879ca950de4bf2d946c2dac97f87cf6450207e85d40a3e",
+  "installerUrl": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.4/multi-ai-client-setup-1.7.4.exe",
+  "installerSha256": "00856a8a308df4f27e879ca950de4bf2d946c2dac97f87cf6450207e85d40a3e",
+  "zipUrl": "https://github.com/mengyita/multi-ai-client/releases/download/v2.4.4/multi-ai-client-v2.4.4.zip",
+  "zipSha256": "a349209fb59c12de6c6f4e0f0fe2d3d718c1ec516f3904b0ba5e6cd753230f2e",
+  "notes": "v1.7.4：更新改走安装引导小窗。下载安装器校验后点「立即激活更新」弹出小窗，下一步装回原路径并自动启动，数据与登录态保留，不用解压。未签名，SmartScreen 拦时点「更多信息 → 仍要运行」。旧版客户端请双击下载到的安装器完成这一次升级。"
 }
