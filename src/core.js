@@ -253,6 +253,22 @@ function apcPendingMembers(groupMembers, activePrincipalIds) {
   return (groupMembers || []).filter((m) => m && m.enabled &&
     boundPrincipalId(m) && !active.has(boundPrincipalId(m)));
 }
+/* How a group @ reaches one member:
+   - 'server': bound + activated identity in a synced group; the server
+     thread mention delivers it and the reply polls back. Never also
+     call locally, or the member replies twice.
+   - 'pending': bound Muse member whose identity is not activated yet;
+     nobody can answer for her locally, so the UI explains and waits.
+   - 'local': everything else, including bound-but-pending API members
+     (no bridge deployed): they answer by local direct API call, same
+     as in an unsynced group. */
+function groupDispatchRoute(member, serverSynced, activePrincipalIds) {
+  const pid = boundPrincipalId(member);
+  if (!serverSynced || !pid) return 'local';
+  const active = new Set(activePrincipalIds || []);
+  if (active.has(pid)) return 'server';
+  return member && member.type === 'muse' ? 'pending' : 'local';
+}
 
 function compareVersions(a, b) {
   const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
@@ -339,4 +355,5 @@ module.exports = {
   migrateRetiredProviderModel, shouldAutoEnableApiMember,
   encryptBackup, decryptBackup, backupPreview, mergeState,
   boundPrincipalId, matchAgentBindings, apcMentionIds, apcThreadMemberIds, apcPendingMembers,
+  groupDispatchRoute,
 };
