@@ -386,6 +386,14 @@ StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
 # must be called before uninstallOldVersion
 !insertmacro setLinkVars
 
+# Auto-close any residual client process tree before the running-app
+# check, so updating never pops "app cannot be closed, close it
+# manually" (leftover Electron child processes after window close).
+# Only our own executable name is killed, with its child tree (/T).
+nsExec::Exec 'taskkill /IM "${APP_EXECUTABLE_FILENAME}" /T /F'
+Pop $0
+Sleep 800
+
 !ifdef ONE_CLICK
   !ifdef HEADER_ICO
     File /oname=$PLUGINSDIR\installerHeaderico.ico "${HEADER_ICO}"
@@ -513,6 +521,11 @@ FunctionEnd
 # generates it at install time. CHECK_APP_RUNNING expanded manually because
 # its Var /GLOBAL declarations already happened in the install section. ---
 Function un.checkAppRunning
+  # Same auto-close as install: kill residual client tree first so the
+  # old-version uninstall during upgrade never prompts to close manually.
+  nsExec::Exec 'taskkill /IM "${APP_EXECUTABLE_FILENAME}" /T /F'
+  Pop $0
+  Sleep 800
   StrCpy $CmdPath "$SYSDIR\cmd.exe"
   StrCpy $PowerShellPath "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
   # Try running PowerShell with a simple command to check if it's available
