@@ -88,6 +88,17 @@ const Shared = {
     return (groupMembers || []).filter((m) => m && m.enabled &&
       Shared.boundPrincipalId(m) && !active.has(Shared.boundPrincipalId(m)));
   },
+  /* Mirror of src/core.js groupDispatchRoute: 'server' only for bound +
+     activated members in a synced group (no local double reply);
+     'pending' only for bound-but-unactivated Muse members; pending
+     API members fall back to local direct call ('local'). */
+  groupDispatchRoute(member, serverSynced, activePrincipalIds) {
+    const pid = Shared.boundPrincipalId(member);
+    if (!serverSynced || !pid) return 'local';
+    const active = new Set(activePrincipalIds || []);
+    if (active.has(pid)) return 'server';
+    return member && member.type === 'muse' ? 'pending' : 'local';
+  },
   /* Mirror of src/core.js discussion logic (API members only; Muse
      account members never auto-speak in the group). */
   buildDiscussionMessages(opts) {
