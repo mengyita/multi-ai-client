@@ -27,7 +27,7 @@ function emptyState() {
     messages: [],
     tasks: [],
     unread: {},
-    settings: { updateUrl: 'https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json', updateUrlUserSet: false, updateCheckOnStart: true, themeMode: 'light', themeColor: 'violet', apcUrl: '' },
+    settings: { updateUrl: 'https://raw.githubusercontent.com/mengyita/multi-ai-client/main/update.json', updateUrlUserSet: false, updateCheckOnStart: true, updateDir: '', pendingUpdate: null, themeMode: 'light', themeColor: 'violet', apcUrl: '' },
   };
 }
 
