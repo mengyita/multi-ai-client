@@ -117,3 +117,19 @@ test('cleanup removes old installer exes too, keeps newest package only', () => 
   assert.equal(fs.existsSync(keep), true);
   assert.equal(fs.existsSync(other), true);
 });
+
+test('exitForUpdate destroys views/windows then hard-exits', () => {
+  const calls = [];
+  const view = { webContents: { isDestroyed: () => false, close: () => calls.push('view-close') }, destroy: () => calls.push('view-destroy') };
+  const win = { isDestroyed: () => false, destroy: () => calls.push('win-destroy') };
+  const dead = { isDestroyed: () => true, destroy: () => calls.push('dead-destroy') };
+  updater.exitForUpdate({ views: [view], windows: [win, dead], exit: (c) => calls.push('exit-' + c) });
+  assert.deepEqual(calls, ['view-close', 'view-destroy', 'win-destroy', 'exit-0']);
+});
+
+test('exitForUpdate survives throwing destroyers and still exits', () => {
+  const calls = [];
+  const bad = { webContents: { isDestroyed: () => false, close: () => { throw new Error('x'); } } };
+  updater.exitForUpdate({ views: [bad], windows: [], exit: (c) => calls.push(c) });
+  assert.deepEqual(calls, [0]);
+});
